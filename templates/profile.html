@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}Profile - BillBuddy{% endblock %}
+
+{% block content %}
+<section class="profile-card card">
+    <h1>Profile &amp; Settings</h1>
+
+    <div class="profile-summary">
+        <div class="avatar">{{ current_user.name[:1]|upper }}</div>
+        <div>
+            <h2>{{ current_user.name }}</h2>
+            <p>{{ current_user.email }}</p>
+        </div>
+    </div>
+
+    <hr>
+
+    <h2>Preferred currency</h2>
+    <p class="note">
+        Current choice: <strong>{{ current_user.preferred_currency }}</strong>.
+        This is used when new expenses are added. Live exchange rates are not
+        included yet.
+    </p>
+
+    <form method="post" action="{{ url_for('profile') }}">
+        <div class="form-group">
+            <label for="preferred_currency">Currency</label>
+            <select id="preferred_currency" name="preferred_currency">
+                {% for code, label in currencies.items() %}
+                    <option value="{{ code }}"
+                            {% if current_user.preferred_currency == code %}selected{% endif %}>
+                        {{ code }} — {{ label }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <button class="btn btn-primary" type="submit">Save preference</button>
+    </form>
+</section>
+{% endblock %}

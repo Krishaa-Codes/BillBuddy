@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Join a Group - BillBuddy{% endblock %}
+
+{% block content %}
+<section class="page-shell auth-page">
+    <div class="card auth-card auth-card-form">
+        <a class="auth-back" href="{{ url_for('groups') }}">&#8592; Back to groups</a>
+        <p class="eyebrow">Join a group</p>
+        <h1 class="auth-title">Enter a group code</h1>
+        <p class="lead auth-lead">Paste the code or invite link token someone shared with you. You?ll be added to the group right away.</p>
+
+        <form method="post" action="{{ url_for('join_group_page') }}" class="form-stack">
+            <div class="form-group">
+                <label for="code">Group code</label>
+                <input id="code" name="code" type="text" value="{{ code or '' }}" required placeholder="e.g. abCdEfGh1234">
+                <p class="field-hint">This is the code shown on the group page, or the last part of an invite link.</p>
+            </div>
+            <button class="btn btn-primary btn-block" type="submit">Join group</button>
+        </form>
+    </div>
+</section>
+{% endblock %}

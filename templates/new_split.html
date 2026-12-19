@@ -1,0 +1,84 @@
+﻿{% extends "base.html" %}
+
+{% block title %}New Split - BillBuddy{% endblock %}
+
+{% block content %}
+<section class="page-shell">
+    <div class="page-header">
+        <div>
+            <a class="auth-back" href="{{ url_for('dashboard') }}">← Back to dashboard</a>
+            <p class="eyebrow">New split</p>
+            <h1 class="page-title">Start a split</h1>
+            <p class="lead">Create a split session for an outing. You can add multiple receipts, photos, and manual expenses inside it.</p>
+        </div>
+    </div>
+
+    <div class="new-split-layout">
+        <div class="card">
+            <h2 class="panel-title">Split details</h2>
+            <form method="post" action="{{ url_for('new_split') }}" class="form-stack">
+                <div class="form-group">
+                    <label for="title">Split name</label>
+                    <input id="title" name="title" type="text" required maxlength="80"
+                           placeholder="e.g. Goa trip, Friday dinner" value="{{ form.title }}">
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="split_date">Date</label>
+                        <input id="split_date" name="split_date" type="date" value="{{ form.split_date }}">
+                    </div>
+                    <div class="form-group">
+                        <label for="currency">Currency</label>
+                        <select id="currency" name="currency">
+                            {% for code, label in currencies.items() %}
+                                <option value="{{ code }}" {% if form.currency == code %}selected{% endif %}>{{ code }} - {{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="group_id">Group (optional)</label>
+                    <select id="group_id" name="group_id">
+                        <option value="">No group (personal split)</option>
+                        {% for g in groups %}
+                            <option value="{{ g.id }}" {% if form.group_id == (g.id|string) %}selected{% endif %}>{{ g.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <p class="field-hint">Groups help you reuse the same people. You can manage groups from the Groups page.</p>
+                </div>
+
+                <div class="form-group">
+                    <label for="participants">Participants (one per line)</label>
+                    <textarea id="participants" name="participants" rows="4" placeholder="You&#10;Aman&#10;Priya">{{ form.participants }}</textarea>
+                    <p class="field-hint">Include everyone who may share items. You (the creator) are added automatically.</p>
+                </div>
+
+                <div class="form-group">
+                    <label for="notes">Notes (optional)</label>
+                    <textarea id="notes" name="notes" rows="3" placeholder="Anything to remember about this split">{{ form.notes }}</textarea>
+                </div>
+
+                <button class="btn btn-primary" type="submit">Create split &amp; add receipts</button>
+            </form>
+        </div>
+
+        <div class="card info-card">
+            <p class="eyebrow">What you can add next</p>
+            <h2 class="panel-title">One split, many bills</h2>
+            <ul class="check-list">
+                <li><span class="check-dot" aria-hidden="true"></span><span><strong>Camera capture</strong><small>Take a photo of a receipt (uses your device camera when supported).</small></span></li>
+                <li><span class="check-dot" aria-hidden="true"></span><span><strong>Upload images</strong><small>Add multiple screenshots or receipt photos to the same split.</small></span></li>
+                <li><span class="check-dot" aria-hidden="true"></span><span><strong>Manual expenses</strong><small>Type items when you don’t have a receipt.</small></span></li>
+            </ul>
+            <div class="notice notice-soft">
+                <strong>OCR note:</strong> Receipt text extraction (OCR) is <strong>not enabled yet</strong>. You can attach receipt images now and enter/edit items manually. OCR is marked as a future stage.
+            </div>
+            <div class="notice notice-soft">
+                <strong>Payment proof:</strong> Screenshots can be attached as proof, but they are <strong>not treated as verified payment</strong>. Payment status is recorded separately.
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

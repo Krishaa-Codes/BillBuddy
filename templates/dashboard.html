@@ -1,0 +1,135 @@
+﻿{% extends "base.html" %}
+
+{% block title %}Dashboard - BillBuddy{% endblock %}
+
+{% block content %}
+<section class="dashboard-shell">
+    <div class="dashboard-top card">
+        <div class="dashboard-top-row">
+            <div>
+                <p class="eyebrow">Your dashboard</p>
+                <h1 class="dash-title">Hello, {{ current_user.name }}.</h1>
+                <p class="lead dash-lead">Manage splits, track who owes what, and keep everything in one place.</p>
+            </div>
+            <div class="dashboard-top-actions">
+                <a class="btn btn-primary btn-new-split" href="{{ url_for('new_split') }}">
+                    <span class="plus-icon" aria-hidden="true">+</span>
+                    <span>New split</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="stat-grid">
+            <div class="stat-card">
+                <p class="stat-label">You are owed</p>
+                <p class="stat-value">{{ current_user.preferred_currency }} {{ you_are_owed|money }}</p>
+                <p class="stat-note">From open splits you paid for.</p>
+            </div>
+            <div class="stat-card">
+                <p class="stat-label">You owe</p>
+                <p class="stat-value">{{ current_user.preferred_currency }} {{ you_owe|money }}</p>
+                <p class="stat-note">Your share in open splits.</p>
+            </div>
+            <div class="stat-card">
+                <p class="stat-label">Groups</p>
+                <p class="stat-value">{{ group_count }}</p>
+                <p class="stat-note">Groups you're part of.</p>
+            </div>
+            <div class="stat-card">
+                <p class="stat-label">Splits</p>
+                <p class="stat-value">{{ history_count }}</p>
+                <p class="stat-note">Total split sessions saved.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard-columns">
+        <section class="card dash-panel">
+            <div class="panel-head">
+                <div>
+                    <p class="eyebrow">Recent splits</p>
+                    <h2 class="panel-title">Latest activity</h2>
+                </div>
+                <a class="panel-link" href="{{ url_for('history') }}">View history</a>
+            </div>
+
+            {% if recent_splits %}
+                <div class="split-list">
+                    {% for s in recent_splits %}
+                        <a class="split-row" href="{{ url_for('split_detail', split_id=s.id) }}">
+                            <div class="split-row-main">
+                                <p class="split-row-title">{{ s.title }}</p>
+                                <p class="split-row-meta">
+                                    {{ s.split_date }}{% if s.group_name %} · {{ s.group_name }}{% else %} · Personal split{% endif %}
+                                    · {{ s.receipt_count }} receipt{{ '' if s.receipt_count == 1 else 's' }}
+                                </p>
+                            </div>
+                            <div class="split-row-side">
+                                <p class="split-row-amount">{{ s.currency }} {{ s.total_amount|money }}</p>
+                                <span class="status-pill status-{{ s.status }}">{{ s.status }}</span>
+                            </div>
+                        </a>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    <div class="empty-icon" aria-hidden="true">÷</div>
+                    <h3>No splits yet</h3>
+                    <p>Create your first split to track a shared bill, outing, or trip.</p>
+                    <a class="btn btn-primary" href="{{ url_for('new_split') }}">Create a new split</a>
+                </div>
+            {% endif %}
+        </section>
+
+        <div class="dash-side">
+            <section class="card dash-panel">
+                <div class="panel-head">
+                    <div>
+                        <p class="eyebrow">My groups</p>
+                        <h2 class="panel-title">Groups</h2>
+                    </div>
+                    <a class="panel-link" href="{{ url_for('groups') }}">Manage</a>
+                </div>
+
+                {% if groups %}
+                    <ul class="group-list">
+                        {% for g in groups[:5] %}
+                            <li class="group-list-item">
+                                <a href="{{ url_for('group_detail', group_id=g.id) }}">
+                                    <span class="group-avatar" aria-hidden="true">{{ g.name[:1]|upper }}</span>
+                                    <span class="group-list-text">
+                                        <strong>{{ g.name }}</strong>
+                                        <small>{{ g.member_count }} member{{ '' if g.member_count == 1 else 's' }}</small>
+                                    </span>
+                                </a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <div class="empty-state compact">
+                        <p class="empty-inline">No groups yet. Create one to organize splits with the same people.</p>
+                        <a class="btn btn-secondary btn-small" href="{{ url_for('groups') }}">Create a group</a>
+                    </div>
+                {% endif %}
+            </section>
+
+            <section class="card dash-panel">
+                <div class="panel-head">
+                    <div>
+                        <p class="eyebrow">Settings</p>
+                        <h2 class="panel-title">Preferences</h2>
+                    </div>
+                </div>
+                <div class="pref-row">
+                    <div>
+                        <p class="pref-label">Preferred currency</p>
+                        <p class="pref-value">{{ current_user.preferred_currency }}</p>
+                        <p class="stat-note">Used as the default for new splits.</p>
+                    </div>
+                    <a class="btn btn-secondary btn-small" href="{{ url_for('profile') }}">Change</a>
+                </div>
+            </section>
+        </div>
+    </div>
+</section>
+{% endblock %}

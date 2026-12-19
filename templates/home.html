@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block title %}BillBuddy - Split bills, stay friends{% endblock %}
+{% block body_class %}page-home{% endblock %}
+{% block main_class %}home-main{% endblock %}
+{% block flash_class %}home-flash{% endblock %}
+{% block footer_class %}home-footer{% endblock %}
+
+{% block content %}
+<section class="home-shell">
+    <div class="home-glow glow-a" aria-hidden="true"></div>
+    <div class="home-glow glow-b" aria-hidden="true"></div>
+
+    <div class="home-grid">
+        <div class="home-brand-panel">
+            <div class="home-wordmark" aria-label="BillBuddy">
+                <span class="wordmark-mark" aria-hidden="true">
+                    <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="markGrad" x1="10" y1="10" x2="54" y2="54" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#F6E6FF"/>
+                                <stop offset="1" stop-color="#DCCCF2"/>
+                            </linearGradient>
+                        </defs>
+                        <rect x="6" y="12" width="52" height="38" rx="16" fill="url(#markGrad)"/>
+                        <path d="M22 22h11c4.3 0 6.8 1.9 6.8 5.2 0 2.2-1.1 3.8-3.1 4.6 2.7.7 4.2 2.6 4.2 5.1 0 3.8-2.9 6.1-7.6 6.1H22V22Z" fill="#4A2A4A"/>
+                        <path d="M27.2 26.3h5c1.7 0 2.7.8 2.7 2.1 0 1.4-1 2.2-2.7 2.2h-5v-4.3Zm0 8.2h5.6c1.9 0 3 .9 3 2.5s-1.1 2.5-3 2.5h-5.6v-5Z" fill="#F6DF72"/>
+                        <circle cx="46.5" cy="18.5" r="4.5" fill="#F6DF72"/>
+                        <circle cx="46.5" cy="18.5" r="2.2" fill="#FFF6BF"/>
+                    </svg>
+                </span>
+                <span class="wordmark-text">BillBuddy</span>
+            </div>
+
+            <p class="home-lead">
+                Split shared costs with clarity, not chaos. A simple way to keep bills fair and friendships easy.
+            </p>
+
+            <div class="home-illustration" aria-hidden="true">
+                <div class="illo-card illo-receipt">
+                    <div class="receipt-top">
+                        <span class="receipt-brand">BillBuddy</span>
+                        <span class="receipt-badge">Split</span>
+                    </div>
+                    <div class="receipt-line"><span>Dinner</span><span>₹1,200</span></div>
+                    <div class="receipt-line"><span>Snacks</span><span>₹340</span></div>
+                    <div class="receipt-line muted"><span>Tax</span><span>₹60</span></div>
+                    <div class="receipt-dash"></div>
+                    <div class="receipt-line total"><span>You owe</span><span>₹400</span></div>
+                    <div class="receipt-stamp">All good</div>
+                </div>
+
+                <div class="illo-card illo-wallet">
+                    <div class="wallet-flap"></div>
+                    <div class="wallet-body">
+                        <div class="wallet-slot"></div>
+                        <div class="wallet-card"></div>
+                    </div>
+                </div>
+
+                <div class="illo-coin coin-a"><span>₹</span></div>
+                <div class="illo-coin coin-b"><span>₹</span></div>
+                <div class="illo-spark spark-a"></div>
+                <div class="illo-spark spark-b"></div>
+            </div>
+        </div>
+
+        <div class="home-auth-panel">
+            <div class="auth-card card auth-card-home">
+                <p class="eyebrow">Get started</p>
+                <h1 class="auth-title">Split bills,<br>stay friends.</h1>
+                <p class="lead auth-lead">Create an account or log in to get started.</p>
+
+                <div class="auth-actions">
+                    <a class="btn btn-primary btn-block" href="{{ url_for('register') }}">
+                        <span>Sign up</span>
+                        <span class="btn-arrow" aria-hidden="true">→</span>
+                    </a>
+                    <a class="btn btn-secondary btn-block" href="{{ url_for('login') }}">
+                        <span>Log in</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

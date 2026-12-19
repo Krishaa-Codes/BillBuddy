@@ -1,0 +1,61 @@
+﻿{% extends "base.html" %}
+
+{% block title %}History - BillBuddy{% endblock %}
+
+{% block content %}
+<section class="page-shell">
+    <div class="page-header">
+        <div>
+            <a class="auth-back" href="{{ url_for('dashboard') }}">← Back to dashboard</a>
+            <p class="eyebrow">History</p>
+            <h1 class="page-title">Split history</h1>
+            <p class="lead">Your previous split sessions, with totals and status. Open any split to see the full breakdown.</p>
+        </div>
+        <div>
+            <a class="btn btn-primary" href="{{ url_for('new_split') }}">+ New split</a>
+        </div>
+    </div>
+
+    <div class="card">
+        {% if splits %}
+            <div class="history-table-wrap">
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Split</th>
+                            <th>Group</th>
+                            <th>People</th>
+                            <th>Receipts</th>
+                            <th>Total</th>
+                            <th>Status</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in splits %}
+                            <tr>
+                                <td>{{ s.split_date }}</td>
+                                <td class="history-title">{{ s.title }}</td>
+                                <td>{{ s.group_name or 'Personal' }}</td>
+                                <td>{{ s.participant_count }}</td>
+                                <td>{{ s.receipt_count }}</td>
+                                <td>{{ s.currency }} {{ s.total_amount|money }}</td>
+                                <td><span class="status-pill status-{{ s.status }}">{{ s.status }}</span></td>
+                                <td><a class="panel-link" href="{{ url_for('split_detail', split_id=s.id) }}">Open</a></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <div class="empty-icon" aria-hidden="true">🕘</div>
+                <h3>No history yet</h3>
+                <p>Splits you create will appear here so you can revisit them anytime.</p>
+                <a class="btn btn-primary" href="{{ url_for('new_split') }}">Create your first split</a>
+            </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}My Groups - BillBuddy{% endblock %}
+
+{% block content %}
+<section class="page-shell">
+    <div class="page-header">
+        <div>
+            <a class="auth-back" href="{{ url_for('dashboard') }}">&#8592; Back to dashboard</a>
+            <p class="eyebrow">My groups</p>
+            <h1 class="page-title">Groups</h1>
+            <p class="lead">Create a group for people you split with often, or join one with a code from a friend.</p>
+        </div>
+        <div>
+            <a class="btn btn-secondary" href="{{ url_for('join_group_page') }}">Join with code</a>
+        </div>
+    </div>
+
+    <div class="two-col-layout">
+        <div class="card">
+            <h2 class="panel-title">Create a group</h2>
+            <p class="muted">You?ll get a shareable code so others can join after they log in.</p>
+            <form method="post" action="{{ url_for('groups') }}" class="form-stack">
+                <div class="form-group">
+                    <label for="name">Group name</label>
+                    <input id="name" name="name" type="text" required maxlength="60" placeholder="e.g. Flatmates, Goa trip">
+                </div>
+                <button class="btn btn-primary" type="submit">Create group</button>
+            </form>
+
+            <hr>
+            <h3 class="subcard-title">Have a code?</h3>
+            <p class="muted">If someone shared a group code or invite link with you, join it here.</p>
+            <a class="btn btn-secondary btn-small" href="{{ url_for('join_group_page') }}">Join a group</a>
+        </div>
+
+        <div class="card">
+            <div class="panel-head">
+                <div>
+                    <p class="eyebrow">Your groups</p>
+                    <h2 class="panel-title">All groups</h2>
+                </div>
+            </div>
+            {% if groups %}
+                <ul class="group-list">
+                    {% for g in groups %}
+                        <li class="group-list-item">
+                            <a href="{{ url_for('group_detail', group_id=g.id) }}">
+                                <span class="group-avatar" aria-hidden="true">{{ g.name[:1]|upper }}</span>
+                                <span class="group-list-text">
+                                    <strong>{{ g.name }}</strong>
+                                    <small>{{ g.member_count }} member{{ '' if g.member_count == 1 else 's' }}</small>
+                                </span>
+                            </a>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <div class="empty-state compact">
+                    <p class="empty-inline">No groups yet. Create one, or join with a code from a friend.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}

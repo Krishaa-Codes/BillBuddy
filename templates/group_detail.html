@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+
+{% block title %}{{ group.name }} - BillBuddy{% endblock %}
+
+{% block content %}
+<section class="page-shell">
+    <div class="page-header">
+        <div>
+            <a class="auth-back" href="{{ url_for('groups') }}">&#8592; Back to groups</a>
+            <p class="eyebrow">Group</p>
+            <h1 class="page-title">{{ group.name }}</h1>
+            <p class="lead">Share the invite code so others can log in and join this group themselves.</p>
+        </div>
+        <div class="page-header-actions">
+            <a class="btn btn-primary" href="{{ url_for('new_split') }}">+ New split</a>
+            {% if current_user and current_user.id == group.created_by %}
+            <form method="post" action="{{ url_for('delete_group', group_id=group.id) }}" class="inline-form" onsubmit="return confirm('Delete this group? Members and the invite code will be removed. Existing splits will be kept in history.');">
+                <button class="btn btn-ghost btn-small" type="submit">Delete group</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom: 20px;">
+        <div class="panel-head">
+            <div>
+                <p class="eyebrow">Invite people</p>
+                <h2 class="panel-title">Group code</h2>
+                <p class="muted">Anyone with a BillBuddy account can join this group using this code or link.</p>
+            </div>
+        </div>
+        <div class="invite-code-block">
+            <div class="invite-code-row">
+                <span class="invite-code-label">Code</span>
+                <code class="invite-code">{{ invite.token }}</code>
+            </div>
+            <div class="form-group" style="margin-top: 12px;">
+                <label for="invite_link">Invite link</label>
+                <input id="invite_link" type="text" readonly value="{{ join_url }}" onclick="this.select();">
+                <p class="field-hint">Share this link. If they?re not logged in, they?ll be asked to log in or sign up, then they?ll join automatically.</p>
+            </div>
+            {% if current_user and current_user.id == group.created_by %}
+            <form method="post" action="{{ url_for('regenerate_invite', group_id=group.id) }}" style="margin-top: 10px;">
+                <button class="btn btn-secondary btn-small" type="submit">Regenerate code</button>
+                <span class="field-hint">Regenerating disables the old code/link.</span>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="two-col-layout">
+        <div class="card">
+            <div class="panel-head">
+                <div>
+                    <p class="eyebrow">Members</p>
+                    <h2 class="panel-title">People in this group</h2>
+                </div>
+            </div>
+            {% if members %}
+                <ul class="member-list">
+                    {% for m in members %}
+                        <li class="member-row">
+                            <span class="balance-avatar" aria-hidden="true">{{ m.display_name[:1]|upper }}</span>
+                            <div>
+                                <p class="balance-name">{{ m.display_name }}</p>
+                                <p class="balance-meta">{{ m.role }}{% if m.user_id %} &#8226; registered{% else %} &#8226; name only (not linked to an account){% endif %}</p>
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="muted">No members yet.</p>
+            {% endif %}
+
+            <hr>
+            <h3 class="subcard-title">Add a member manually</h3>
+            <p class="field-hint" style="margin-bottom:10px;">Use this for someone without an account yet, or add by email to link an existing account. They can also join themselves with the code above.</p>
+            <form method="post" action="{{ url_for('add_group_member', group_id=group.id) }}" class="form-stack">
+                <div class="form-group">
+                    <label for="member_name">Name</label>
+                    <input id="member_name" name="name" type="text" required placeholder="Person's name">
+                </div>
+                <div class="form-group">
+                    <label for="member_email">Email (optional)</label>
+                    <input id="member_email" name="email" type="email" placeholder="If they have a BillBuddy account">
+                    <p class="field-hint">If the email matches a BillBuddy account, they?ll be linked.</p>
+                </div>
+                <button class="btn btn-secondary btn-small" type="submit">Add member</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <div class="panel-head">
+                <div>
+                    <p class="eyebrow">Group splits</p>
+                    <h2 class="panel-title">Splits in this group</h2>
+                </div>
+            </div>
+            {% if splits %}
+                <div class="split-list">
+                    {% for s in splits %}
+                        <a class="split-row" href="{{ url_for('split_detail', split_id=s.id) }}">
+                            <div class="split-row-main">
+                                <p class="split-row-title">{{ s.title }}</p>
+                                <p class="split-row-meta">{{ s.split_date }} &#8226; {{ s.currency }}</p>
+                            </div>
+                            <div class="split-row-side">
+                                <p class="split-row-amount">{{ s.currency }} {{ s.total_amount|money }}</p>
+                                <span class="status-pill status-{{ s.status }}">{{ s.status }}</span>
+                            </div>
+                        </a>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state compact">
+                    <p class="empty-inline">No splits in this group yet.</p>
+                    <a class="btn btn-secondary btn-small" href="{{ url_for('new_split') }}">Create a split</a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}
