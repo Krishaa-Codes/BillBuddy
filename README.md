@@ -1,6 +1,6 @@
 ﻿# BillBuddy
 
-A student-friendly group expense app built with Flask and SQLite.
+A student-friendly group expense app built with Flask and SQL.
 
 ## What works right now
 
