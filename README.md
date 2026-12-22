@@ -1,6 +1,6 @@
 ﻿# BillBuddy
 
-A student-friendly group expense app built with Flask and SQL.
+A student-friendly group expense app built with Flask and PostgreSQL.
 
 ## What works right now
 
@@ -61,12 +61,26 @@ A student-friendly group expense app built with Flask and SQL.
    pip install -r requirements.txt
    ```
 
-4. Run the app:
+4. Make sure PostgreSQL is running and create a database (in psql):
+   ```sql
+   CREATE DATABASE billbuddy;
+   ```
+
+5. Set the database connection (and optional secret key) in your shell:
+   ```powershell
+   $env:DATABASE_URL = "postgresql://postgres:YOUR_PASSWORD@localhost:5432/billbuddy"
+   $env:BILLBUDDY_SECRET_KEY = "dev-secret-change-me"
+   ```
+   (`DATABASE_URL` defaults to `postgresql://postgres:postgres@localhost:5432/billbuddy` if not set.)
+
+6. Run the app:
    ```powershell
    python app.py
    ```
 
-5. Open http://127.0.0.1:5000 in your browser.
+7. Open http://127.0.0.1:5000 in your browser.
+
+The app creates its tables automatically on startup (`init_db()` runs `schema.sql`).
 
 ## How to test stage 1: authentication
 
@@ -144,8 +158,8 @@ A student-friendly group expense app built with Flask and SQL.
 
 ## Files changed / added in this build
 
-- `schema.sql`: Added real tables for split sessions, participants, receipts, receipt items, item shares, payment proofs, and saved statuses. Existing tables were kept.
-- `db.py`: Small cleanup so column checks use a set; `init_db()` now creates the new tables safely on startup.
+- `schema.sql`: PostgreSQL source of truth for all tables (users, groups, members, invitations, splits, receipts, items, shares, proofs).
+- `db.py`: PostgreSQL connection via `psycopg2`/`DATABASE_URL`, with a small adapter so the app's `?` SQL parameters and `lastrowid` keep working.
 - `app.py`: Kept registration/login/logout/profile intact; added dashboard data queries, groups, new split workflow, receipt/item/shares logic, payment proof handling, settlement status updates, user-specific access checks, and history. No fake data or untested OCR/payment claims.
 - `templates/base.html`: Added Groups/History links for logged-in users.
 - `templates/dashboard.html`: Rebuilt dashboard with prominent New split button and real data panels.
@@ -156,7 +170,7 @@ A student-friendly group expense app built with Flask and SQL.
 
 ## Database / access notes
 
-- Existing accounts are preserved. `init_db()` runs `schema.sql` on startup, so new tables are added without deleting `billbuddy.db`.
+- Data is stored in PostgreSQL (connection via `DATABASE_URL`). `init_db()` runs `schema.sql` on startup with `CREATE TABLE IF NOT EXISTS`, so it is safe to run on every start. To migrate existing SQLite data, export/import it manually (no automatic migration is included).
 - Uploaded images are stored under `static/uploads/receipts` and `static/uploads/proofs`.
 - Access control:
   - Dashboard/history show only splits created by or involving the logged-in user.
