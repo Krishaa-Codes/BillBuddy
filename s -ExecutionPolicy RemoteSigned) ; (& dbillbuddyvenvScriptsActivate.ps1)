@@ -1,0 +1,172 @@
+[1mdiff --git a/db.py b/db.py[m
+[1mindex fac28ac..c62899b 100644[m
+[1m--- a/db.py[m
+[1m+++ b/db.py[m
+[36m@@ -1,43 +1,148 @@[m
+[31m-import sqlite3[m
+[32m+[m[32mimport os[m
+[32m+[m[32mimport re[m
+ from pathlib import Path[m
+ [m
+[31m-# The database file lives next to this file (inside the project folder).[m
+[32m+[m[32mimport psycopg2[m
+[32m+[m[32mimport psycopg2.extras[m
+[32m+[m
+[32m+[m[32m# The schema file lives next to this file (inside the project folder).[m
+ BASE_DIR = Path(__file__).resolve().parent[m
+[31m-DATABASE_PATH = BASE_DIR / "billbuddy.db"[m
+ SCHEMA_PATH = BASE_DIR / "schema.sql"[m
+ [m
+ [m
+[32m+[m[32mdef _database_url():[m
+[32m+[m[32m    """Read the PostgreSQL connection URL from the environment.[m
+[32m+[m
+[32m+[m[32m    Supports the common DATABASE_URL name. Also accepts postgres:// and[m
+[32m+[m[32m    normalizes it to postgresql:// (some platforms still provide the old form).[m
+[32m+[m[32m    """[m
+[32m+[m[32m    url = os.environ.get("DATABASE_URL", "").strip()[m
+[32m+[m[32m    if not url:[m
+[32m+[m[32m        # Sensible local default for development.[m
+[32m+[m[32m        url = "postgresql://postgres:postgres@localhost:5432/billbuddy"[m
+[32m+[m[32m    if url.startswith("postgres://"):[m
+[32m+[m[32m        url = "postgresql://" + url[len("postgres://"):][m
+[32m+[m[32m    return url[m
+[32m+[m
+[32m+[m
+[32m+[m[32mdef _translate_sql(sql):[m
+[32m+[m[32m    """Translate small SQLite-isms used by this app to PostgreSQL.[m
+[32m+[m
+[32m+[m[32m    This keeps app.py simple and makes the migration explicit in one place.[m
+[32m+[m[32m    """[m
+[32m+[m[32m    # qmark -> pyformat param style[m
+[32m+[m[32m    sql = sql.replace("?", "%s")[m
+[32m+[m
+[32m+[m[32m    # INSERT OR IGNORE ... (group_members has UNIQUE(group_id, user_id))[m
+[32m+[m[32m    if re.search(r"\bINSERT\s+OR\s+IGNORE\s+INTO\s+group_members\b", sql, re.IGNORECASE):[m
+[32m+[m[32m        sql = re.sub(r"\bINSERT\s+OR\s+IGNORE\s+INTO\b", "INSERT INTO", sql, flags=re.IGNORECASE)[m
+[32m+[m[32m        # add ON CONFLICT only if not present[m
+[32m+[m[32m        if "ON CONFLICT" not in sql.upper():[m
+[32m+[m[32m            sql = sql.rstrip().rstrip(";") + " ON CONFLICT (group_id, user_id) DO NOTHING"[m
+[32m+[m
+[32m+[m[32m    # INSERT OR REPLACE for item_shares (UNIQUE(item_id, participant_id))[m
+[32m+[m[32m    m = re.search(r"\bINSERT\s+OR\s+REPLACE\s+INTO\s+item_shares\b", sql, re.IGNORECASE)[m
+[32m+[m[32m    if m:[m
+[32m+[m[32m        sql = re.sub(r"\bINSERT\s+OR\s+REPLACE\s+INTO\b", "INSERT INTO", sql, flags=re.IGNORECASE)[m
+[32m+[m[32m        if "ON CONFLICT" not in sql.upper():[m
+[32m+[m[32m            sql = sql.rstrip().rstrip(";") + ([m
+[32m+[m[32m                " ON CONFLICT (item_id, participant_id) DO UPDATE SET "[m
+[32m+[m[32m                "share_amount = EXCLUDED.share_amount"[m
+[32m+[m[32m            )[m
+[32m+[m
+[32m+[m[32m    return sql[m
+[32m+[m
+[32m+[m
+[32m+[m[32mclass _CursorWrapper:[m
+[32m+[m[32m    def __init__(self, cursor):[m
+[32m+[m[32m        self._cursor = cursor[m
+[32m+[m[32m        self.lastrowid = None[m
+[32m+[m
+[32m+[m[32m    def fetchone(self):[m
+[32m+[m[32m        return self._cursor.fetchone()[m
+[32m+[m
+[32m+[m[32m    def fetchall(self):[m
+[32m+[m[32m        return self._cursor.fetchall()[m
+[32m+[m
+[32m+[m[32m    def __iter__(self):[m
+[32m+[m[32m        return iter(self._cursor)[m
+[32m+[m
+[32m+[m
+[32m+[m[32mclass DB:[m
+[32m+[m[32m    """Small wrapper that mimics the sqlite3 API used by this app."""[m
+[32m+[m
+[32m+[m[32m    def __init__(self, conn):[m
+[32m+[m[32m        self._conn = conn[m
+[32m+[m
+[32m+[m[32m    def execute(self, sql, params=None):[m
+[32m+[m[32m        sql = _translate_sql(sql)[m
+[32m+[m[32m        cur = self._conn.cursor()[m
+[32m+[m
+[32m+[m[32m        is_insert = bool(re.match(r"\s*INSERT\b", sql, re.IGNORECASE))[m
+[32m+[m[32m        has_returning = "RETURNING" in sql.upper()[m
+[32m+[m[32m        wants_id = is_insert and not has_returning and "ON CONFLICT" not in sql.upper()[m
+[32m+[m
+[32m+[m[32m        if wants_id:[m
+[32m+[m[32m            # Append RETURNING id so we can expose lastrowid like sqlite3.[m
+[32m+[m[32m            sql_to_run = sql.rstrip().rstrip(";") + " RETURNING id"[m
+[32m+[m[32m        else:[m
+[32m+[m[32m            sql_to_run = sql[m
+[32m+[m
+[32m+[m[32m        cur.execute(sql_to_run, params)[m
+[32m+[m
+[32m+[m[32m        wrapped = _CursorWrapper(cur)[m
+[32m+[m[32m        if wants_id:[m
+[32m+[m[32m            # We appended RETURNING id and consumed that one row.[m
+[32m+[m[32m            row = cur.fetchone()[m
+[32m+[m[32m            wrapped.lastrowid = row["id"] if row is not None and "id" in row.keys() else None[m
+[32m+[m[32m            # Make future fetchone() calls return None (the row was consumed here).[m
+[32m+[m[32m            wrapped.fetchone = lambda: None[m
+[32m+[m[32m        return wrapped[m
+[32m+[m
+[32m+[m[32m    def executescript(self, sql):[m
+[32m+[m[32m        # psycopg2 can execute multi-statement SQL in a single execute call.[m
+[32m+[m[32m        cur = self._conn.cursor()[m
+[32m+[m[32m        cur.execute(sql)[m
+[32m+[m
+[32m+[m[32m    def commit(self):[m
+[32m+[m[32m        self._conn.commit()[m
+[32m+[m
+[32m+[m[32m    def close(self):[m
+[32m+[m[32m        self._conn.close()[m
+[32m+[m
+[32m+[m
+ def get_db():[m
+[31m-    """Open a SQLite connection for the current request/task.[m
+[32m+[m[32m    """Open a PostgreSQL connection.[m
+ [m
+[31m-    row_factory makes rows behave like dictionaries (row["name"]).[m
+[31m-    foreign_keys are turned on so the database enforces our relationships.[m
+[32m+[m[32m    RealDictCursor makes rows behave like dictionaries (row["name"]),[m
+[32m+[m[32m    which matches how the rest of the app reads query results.[m
+     """[m
+[31m-    connection = sqlite3.connect(DATABASE_PATH)[m
+[31m-    connection.row_factory = sqlite3.Row[m
+[31m-    connection.execute("PRAGMA foreign_keys = ON")[m
+[31m-    return connection[m
+[32m+[m[32m    conn = psycopg2.connect(_database_url(), cursor_factory=psycopg2.extras.RealDictCursor)[m
+[32m+[m[32m    return DB(conn)[m
+ [m
+ [m
+ def init_db():[m
+     """Create the tables if they do not exist yet.[m
+ [m
+[31m-    We read schema.sql and run it as a script. This is safe to run on every[m
+[31m-    start because the schema uses CREATE TABLE IF NOT EXISTS.[m
+[32m+[m[32m    We read schema.sql and run it. This is safe to run on every start because[m
+[32m+[m[32m    the schema uses CREATE TABLE IF NOT EXISTS.[m
+     """[m
+     schema = SCHEMA_PATH.read_text(encoding="utf-8")[m
+     connection = get_db()[m
+     try:[m
+         connection.executescript(schema)[m
+ [m
+[31m-        # Older databases were created before preferred_currency existed.[m
+[31m-        # Add the column instead of deleting the database or losing accounts.[m
+[31m-        columns = connection.execute("PRAGMA table_info(users)").fetchall()[m
+[31m-        column_names = {column["name"] for column in columns}[m
+[31m-        if "preferred_currency" not in column_names:[m
+[32m+[m[32m        # Older databases may be missing preferred_currency. Add it safely.[m
+[32m+[m[32m        row = connection.execute([m
+[32m+[m[32m            """[m
+[32m+[m[32m            SELECT column_name[m
+[32m+[m[32m            FROM information_schema.columns[m
+[32m+[m[32m            WHERE table_name = 'users' AND column_name = 'preferred_currency'[m
+[32m+[m[32m            """[m
+[32m+[m[32m        ).fetchone()[m
+[32m+[m[32m        if row is None:[m
+             connection.execute([m
+[31m-                "ALTER TABLE users ADD COLUMN preferred_currency "[m
+[31m-                "TEXT NOT NULL DEFAULT 'INR'"[m
+[32m+[m[32m                "ALTER TABLE users ADD COLUMN preferred_currency TEXT NOT NULL DEFAULT 'INR'"[m
+             )[m
+ [m
+         connection.commit()[m

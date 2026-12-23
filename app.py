@@ -304,6 +304,105 @@ def compute_split_totals(connection, split_id):
     return list(totals.values())
 
 
+def compute_settlements(connection, split_id):
+    """Return person-to-person payment obligations based on actual expenses.
+
+    Logic (as requested):
+    1. Use each person's individual expense share (stored in item_shares).
+    2. Calculate person-to-person obligations from actual expenses:
+       for each share, the participant who owes the share pays the receipt payer.
+    3. If Person A owes Person B and Person B also owes Person A, offset ONLY
+       those two amounts (mutual pair offset).
+    4. Display only the remaining net amount between those two people.
+    5. Keep other people's obligations separate. Do NOT do global/optimized
+       settlement across different people.
+
+    Amounts are handled in integer cents to avoid floating point drift.
+    Returns a list of dicts: {"from": debtor_name, "to": payer_name, "amount": float}
+    """
+    rows = connection.execute(
+        """
+        SELECT
+            r.id AS receipt_id,
+            r.payer_participant_id AS payer_id,
+            payer.name AS payer_name,
+            ish.participant_id AS debtor_id,
+            debtor.name AS debtor_name,
+            ish.share_amount AS share_amount
+        FROM receipts r
+        JOIN receipt_items ri ON ri.receipt_id = r.id
+        JOIN item_shares ish ON ish.item_id = ri.id
+        LEFT JOIN split_participants payer ON payer.id = r.payer_participant_id
+        LEFT JOIN split_participants debtor ON debtor.id = ish.participant_id
+        WHERE r.split_id = ?
+        ORDER BY r.id, ri.id, ish.id
+        """,
+        (split_id,),
+    ).fetchall()
+
+    # Step 1/2: sum same-direction obligations per (debtor, creditor) from actual shares.
+    totals_by_pair = {}  # (debtor_id, creditor_id) -> cents
+    order = []           # preserve first-seen order of directed pairs
+    pair_info = {}       # (debtor_id, creditor_id) -> (debtor_name, creditor_name)
+    for row in rows:
+        payer_id = row["payer_id"]
+        debtor_id = row["debtor_id"]
+        # Skip if payer/debtor unknown, or the payer is paying their own share.
+        if payer_id is None or debtor_id is None or payer_id == debtor_id:
+            continue
+
+        amount_cents = int(round(float(row["share_amount"] or 0) * 100))
+        if amount_cents <= 0:
+            continue
+
+        key = (debtor_id, payer_id)
+        if key not in totals_by_pair:
+            totals_by_pair[key] = 0
+            order.append(key)
+            pair_info[key] = (row["debtor_name"], row["payer_name"])
+        totals_by_pair[key] += amount_cents
+
+    # Step 3/4: offset mutual debts ONLY within each unordered pair.
+    # Do not merge across different people.
+    settlements = []
+    seen_pairs = set()
+    for key in order:
+        debtor_id, creditor_id = key
+        pair_key = tuple(sorted((debtor_id, creditor_id)))
+        if pair_key in seen_pairs:
+            continue
+        seen_pairs.add(pair_key)
+
+        a_to_b = totals_by_pair.get((debtor_id, creditor_id), 0)  # debtor owes creditor
+        b_to_a = totals_by_pair.get((creditor_id, debtor_id), 0)  # reverse direction
+        net = a_to_b - b_to_a
+
+        if net > 0:
+            debtor_name, creditor_name = pair_info.get(
+                (debtor_id, creditor_id),
+                pair_info.get((creditor_id, debtor_id), ("Unknown", "Unknown"))[::-1],
+            )
+            settlements.append({
+                "from": debtor_name,
+                "to": creditor_name,
+                "amount": round(net / 100.0, 2),
+            })
+        elif net < 0:
+            # Reverse direction: creditor owes debtor the remaining amount.
+            creditor_name, debtor_name = pair_info.get(
+                (creditor_id, debtor_id),
+                pair_info.get((debtor_id, creditor_id), ("Unknown", "Unknown"))[::-1],
+            )
+            settlements.append({
+                "from": creditor_name,
+                "to": debtor_name,
+                "amount": round((-net) / 100.0, 2),
+            })
+        # if net == 0, they cancel out exactly within this pair.
+
+    return settlements
+
+
 def get_split_total(connection, split_id):
     row = connection.execute(
         "SELECT COALESCE(SUM(total_amount), 0) AS total FROM receipts WHERE split_id = ?",
@@ -810,50 +909,31 @@ def create_app():
         user = get_current_user()
         connection = get_db()
         try:
-            user_groups = get_user_groups(connection, user["id"])
-
             if request.method == "POST":
                 title = request.form.get("title", "").strip()
-                split_date = request.form.get("split_date", "").strip() or today_string()
-                currency = request.form.get("currency", user["preferred_currency"])
-                notes = request.form.get("notes", "").strip()
-                group_id_raw = request.form.get("group_id", "").strip()
                 participant_names_raw = request.form.get("participants", "").strip()
 
-                errors = []
-                if len(title) < 2 or len(title) > 80:
-                    errors.append("Split title must be between 2 and 80 characters.")
-                if currency not in CURRENCIES:
-                    errors.append("Please choose a valid currency.")
+                # Keep the flow simple: default to today and the user's preferred currency.
+                split_date = today_string()
+                currency = user["preferred_currency"] if user["preferred_currency"] in CURRENCIES else "INR"
 
-                group_id = None
-                if group_id_raw:
-                    if not group_id_raw.isdigit():
-                        errors.append("Invalid group selection.")
-                    else:
-                        group_id = int(group_id_raw)
-                        group = connection.execute(
-                            "SELECT * FROM groups WHERE id = ?", (group_id,)
-                        ).fetchone()
-                        if group is None:
-                            errors.append("Selected group was not found.")
-                        else:
-                            is_member = connection.execute(
-                                "SELECT id FROM group_members WHERE group_id = ? AND user_id = ?",
-                                (group_id, user["id"]),
-                            ).fetchone()
-                            if group["created_by"] != user["id"] and not is_member:
-                                errors.append("You do not have access to that group.")
+                errors = []
+                if not title:
+                    # Friendly default so the user doesn't get stuck on naming.
+                    title = f"Split on {split_date}"
+                if len(title) > 80:
+                    errors.append("Split name must be 80 characters or less.")
 
                 # Participants: one per line / comma. Creator is always included.
                 names = []
                 for chunk in participant_names_raw.replace(",", "\n").splitlines():
-                    n = chunk.strip()
+                    n = " ".join(chunk.split()).strip()
                     if n:
                         names.append(n)
                 # Ensure creator is present.
-                if user["name"] not in names:
-                    names.insert(0, user["name"])
+                creator_name = (user["name"] or "You").strip() or "You"
+                if not any(n.lower() == creator_name.lower() for n in names):
+                    names.insert(0, creator_name)
                 # De-duplicate while preserving order (case-insensitive).
                 seen = set()
                 unique_names = []
@@ -864,22 +944,16 @@ def create_app():
                         unique_names.append(n)
                 names = unique_names[:20]  # keep it simple
 
-                if len(names) < 1:
-                    errors.append("Add at least one participant.")
+                if len(names) < 2:
+                    errors.append("Add at least 2 people (including you) so the split can be calculated.")
 
                 if errors:
                     for e in errors:
                         flash(e, "error")
                     return render_template(
                         "new_split.html",
-                        groups=user_groups,
-                        today=today_string(),
                         form={
-                            "title": title,
-                            "split_date": split_date,
-                            "currency": currency,
-                            "notes": notes,
-                            "group_id": group_id_raw,
+                            "title": "" if title.startswith("Split on ") else title,
                             "participants": participant_names_raw,
                         },
                     )
@@ -887,21 +961,13 @@ def create_app():
                 cur = connection.execute(
                     """INSERT INTO splits (title, group_id, created_by, split_date, currency, notes, status, created_at)
                        VALUES (?, ?, ?, ?, ?, ?, 'open', ?)""",
-                    (title, group_id, user["id"], split_date, currency, notes, now_string()),
+                    (title, None, user["id"], split_date, currency, "", now_string()),
                 )
                 split_id = cur.lastrowid
 
                 # Add participants. Match creator by user_id.
                 for n in names:
-                    uid = user["id"] if n.lower() == user["name"].lower() else None
-                    # If group selected, try to match by member name.
-                    if uid is None and group_id:
-                        gm = connection.execute(
-                            "SELECT user_id FROM group_members WHERE group_id = ? AND lower(display_name) = lower(?) LIMIT 1",
-                            (group_id, n),
-                        ).fetchone()
-                        if gm and gm["user_id"]:
-                            uid = gm["user_id"]
+                    uid = user["id"] if n.lower() == creator_name.lower() else None
                     connection.execute(
                         """INSERT INTO split_participants (split_id, user_id, name, is_settled, created_at)
                            VALUES (?, ?, ?, 0, ?)""",
@@ -909,21 +975,13 @@ def create_app():
                     )
 
                 connection.commit()
-                flash("Split created. Now add receipts or manual expenses.", "success")
+                flash("Split created. Add an expense to see who owes what.", "success")
                 return redirect(url_for("split_detail", split_id=split_id))
 
-            # Prefill participants from selected group if provided.
-            prefill_group_id = request.form.get("group_id", "")
             return render_template(
                 "new_split.html",
-                groups=user_groups,
-                today=today_string(),
                 form={
                     "title": "",
-                    "split_date": today_string(),
-                    "currency": user["preferred_currency"],
-                    "notes": "",
-                    "group_id": prefill_group_id,
                     "participants": user["name"],
                 },
             )
@@ -969,17 +1027,8 @@ def create_app():
                     item_cards.append({"item": item, "shares": shares})
                 receipt_cards.append({"receipt": r, "items": item_cards})
 
-            proofs = connection.execute(
-                """SELECT pp.*, p.name AS participant_name, u.name AS uploaded_by_name
-                   FROM payment_proofs pp
-                   LEFT JOIN split_participants p ON p.id = pp.participant_id
-                   LEFT JOIN users u ON u.id = pp.uploaded_by
-                   WHERE pp.split_id = ?
-                   ORDER BY pp.id DESC""",
-                (split_id,),
-            ).fetchall()
-
             totals = compute_split_totals(connection, split_id)
+            settlements = compute_settlements(connection, split_id)
             split_total = get_split_total(connection, split_id)
             group = None
             if split["group_id"]:
@@ -993,8 +1042,8 @@ def create_app():
             group=group,
             participants=participants,
             receipt_cards=receipt_cards,
-            proofs=proofs,
             totals=totals,
+            settlements=settlements,
             split_total=split_total,
         )
     @app.route("/splits/<int:split_id>/receipts/add", methods=["POST"])
@@ -1007,54 +1056,118 @@ def create_app():
             if not user_can_access_split(connection, split, user["id"]):
                 abort(403)
 
-            label = request.form.get("label", "").strip() or "Receipt"
+            source = request.form.get("source", "manual")  # manual | upload
+            label = request.form.get("label", "").strip()
             total_amount, err = parse_amount(request.form.get("total_amount", "0"), "Total amount")
             payer_raw = request.form.get("payer_participant_id", "").strip()
             notes = request.form.get("notes", "").strip()
-            source = request.form.get("source", "manual")  # manual | camera | upload
+            share_mode = request.form.get("share_mode", "everyone")
+            selected_ids = request.form.getlist("shared_with")
+
+            if not label:
+                label = "Receipt" if source == "upload" else "Expense"
 
             if err:
                 flash(err, "error")
                 return redirect(url_for("split_detail", split_id=split_id))
+            if (total_amount or 0) <= 0:
+                flash("Enter an amount greater than 0.", "error")
+                return redirect(url_for("split_detail", split_id=split_id))
+
+            participants = get_split_participants(connection, split_id)
+            participant_ids = [p["id"] for p in participants]
+            participant_name_by_id = {p["id"]: p["name"] for p in participants}
+            if not participant_ids:
+                flash("Add participants before adding an expense.", "error")
+                return redirect(url_for("split_detail", split_id=split_id))
 
             payer_participant_id = None
             if payer_raw:
-                if not payer_raw.isdigit():
-                    flash("Invalid payer selection.", "error")
+                if not payer_raw.isdigit() or int(payer_raw) not in participant_ids:
+                    flash("Select who paid.", "error")
                     return redirect(url_for("split_detail", split_id=split_id))
                 payer_participant_id = int(payer_raw)
-                payer = connection.execute(
-                    "SELECT id FROM split_participants WHERE id = ? AND split_id = ?",
-                    (payer_participant_id, split_id),
-                ).fetchone()
-                if not payer:
-                    flash("Selected payer is not part of this split.", "error")
-                    return redirect(url_for("split_detail", split_id=split_id))
+            else:
+                # Default to the current user if they are a participant, else the first participant.
+                my_participant = next((p for p in participants if p["user_id"] == user["id"]), None)
+                payer_participant_id = my_participant["id"] if my_participant else participant_ids[0]
 
             image_path = None
-            file = request.files.get("receipt_image")
-            if file and file.filename:
-                image_path, img_err = save_uploaded_image(file, "receipts")
-                if img_err:
-                    flash(img_err, "error")
+            # Two possible inputs: camera capture and file upload.
+            for file in request.files.getlist("receipt_image"):
+                if file and file.filename:
+                    image_path, img_err = save_uploaded_image(file, "receipts")
+                    if img_err:
+                        flash(img_err, "error")
+                        return redirect(url_for("split_detail", split_id=split_id))
+                    break
+
+            # Who shares this expense.
+            if share_mode not in ("everyone", "selected"):
+                share_mode = "everyone"
+            if share_mode == "everyone":
+                target_ids = participant_ids
+            else:
+                target_ids = []
+                for sid in selected_ids:
+                    if sid.isdigit() and int(sid) in participant_ids:
+                        target_ids.append(int(sid))
+                target_ids = list(dict.fromkeys(target_ids))
+                if not target_ids:
+                    flash("Select at least one person to split this expense with.", "error")
                     return redirect(url_for("split_detail", split_id=split_id))
 
-            # OCR is a future stage: we store the image and let user enter/edit details.
-            ocr_status = "not_run"
-            if source in ("camera", "upload") and image_path:
-                ocr_status = "not_run"  # explicitly not run
+            # Equal split with rounding drift handled on the last person.
+            shares = {}
+            per_person = round((total_amount or 0) / len(target_ids), 2)
+            running = 0.0
+            for i, pid in enumerate(target_ids):
+                if i == len(target_ids) - 1:
+                    shares[pid] = round((total_amount or 0) - running, 2)
+                else:
+                    shares[pid] = per_person
+                    running += per_person
 
-            connection.execute(
+            # OCR is a future stage: we store the image and let the user confirm amounts.
+            ocr_status = "not_run"
+
+            cur = connection.execute(
                 """INSERT INTO receipts
                    (split_id, label, image_path, payer_participant_id, total_amount, ocr_status, notes, created_at)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                 (split_id, label, image_path, payer_participant_id, total_amount or 0, ocr_status, notes, now_string()),
             )
+            receipt_id = cur.lastrowid
+
+            # Create a single item representing this expense so totals/settlements work.
+            if share_mode == "everyone":
+                item_name = label
+                item_mode = "everyone"
+            else:
+                names = [participant_name_by_id[pid] for pid in target_ids]
+                # Keep the name readable.
+                shown = ", ".join(names[:3]) + ("..." if len(names) > 3 else "")
+                item_name = f"{label} (split: {shown})"
+                item_mode = "selected_equal"
+
+            cur_item = connection.execute(
+                """INSERT INTO receipt_items (receipt_id, name, amount, share_mode, created_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (receipt_id, item_name, total_amount or 0, item_mode, now_string()),
+            )
+            item_id = cur_item.lastrowid
+            for pid, share_amount in shares.items():
+                connection.execute(
+                    """INSERT OR REPLACE INTO item_shares (item_id, participant_id, share_amount)
+                       VALUES (?, ?, ?)""",
+                    (item_id, pid, share_amount),
+                )
+
             connection.commit()
             if image_path:
-                flash("Receipt saved. OCR is not enabled yet — please enter or confirm items manually.", "success")
+                flash("Receipt saved. Entered amount was used for the split (OCR not enabled yet).", "success")
             else:
-                flash("Expense/receipt added.", "success")
+                flash("Expense added and split calculated.", "success")
         finally:
             connection.close()
         return redirect(url_for("split_detail", split_id=split_id))

@@ -9,14 +9,27 @@
             <div>
                 <p class="eyebrow">Your dashboard</p>
                 <h1 class="dash-title">Hello, {{ current_user.name }}.</h1>
-                <p class="lead dash-lead">Manage splits, track who owes what, and keep everything in one place.</p>
+                <p class="lead dash-lead">What would you like to do?</p>
             </div>
-            <div class="dashboard-top-actions">
-                <a class="btn btn-primary btn-new-split" href="{{ url_for('new_split') }}">
-                    <span class="plus-icon" aria-hidden="true">+</span>
-                    <span>New split</span>
-                </a>
-            </div>
+        </div>
+
+        <div class="dash-choice-grid">
+            <a class="dash-choice-card" href="{{ url_for('new_split') }}">
+                <div class="dash-choice-icon" aria-hidden="true">+</div>
+                <div class="dash-choice-body">
+                    <p class="dash-choice-title">New split</p>
+                    <p class="dash-choice-text">Split a bill with people right now. Add names, enter the amount, and see who pays whom.</p>
+                </div>
+                <span class="dash-choice-cta">Start a split →</span>
+            </a>
+            <a class="dash-choice-card" href="{{ url_for('groups') }}">
+                <div class="dash-choice-icon dash-choice-icon-alt" aria-hidden="true">G</div>
+                <div class="dash-choice-body">
+                    <p class="dash-choice-title">Groups</p>
+                    <p class="dash-choice-text">Create a group or join one with a code. Your groups are listed so you can split with the same people again.</p>
+                </div>
+                <span class="dash-choice-cta">Go to groups →</span>
+            </a>
         </div>
 
         <div class="stat-grid">
@@ -93,7 +106,7 @@
 
                 {% if groups %}
                     <ul class="group-list">
-                        {% for g in groups[:5] %}
+                        {% for g in groups %}
                             <li class="group-list-item">
                                 <a href="{{ url_for('group_detail', group_id=g.id) }}">
                                     <span class="group-avatar" aria-hidden="true">{{ g.name[:1]|upper }}</span>
@@ -107,8 +120,8 @@
                     </ul>
                 {% else %}
                     <div class="empty-state compact">
-                        <p class="empty-inline">No groups yet. Create one to organize splits with the same people.</p>
-                        <a class="btn btn-secondary btn-small" href="{{ url_for('groups') }}">Create a group</a>
+                        <p class="empty-inline">No groups yet. Create one, or join with a code from a friend.</p>
+                        <a class="btn btn-secondary btn-small" href="{{ url_for('groups') }}">Create or join a group</a>
                     </div>
                 {% endif %}
             </section>

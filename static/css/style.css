@@ -1458,3 +1458,223 @@ textarea::placeholder { color: #A99AB6; }
   letter-spacing: 0.04em;
   color: #4A2A4A;
 }
+
+
+/* ---------- Simple split flow (new) ---------- */
+.simple-split-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+    gap: 20px;
+    align-items: start;
+}
+.step-list {
+    list-style: none;
+    padding: 0;
+    margin: 8px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.step-list li {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+}
+.step-num {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--butter);
+    color: var(--plum);
+    font-weight: 800;
+    font-size: 0.85rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border: 1px solid #EEDC86;
+}
+.step-list strong { display: block; color: var(--plum); margin-bottom: 2px; }
+.step-list small { display: block; color: var(--plum-muted); font-size: 0.9rem; line-height: 1.5; }
+
+/* Dashboard choice cards */
+.dash-choice-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 26px;
+}
+.dash-choice-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 24px;
+    background: #FCFAFF;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    text-decoration: none;
+    color: inherit;
+    transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
+    min-height: 170px;
+}
+.dash-choice-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-lift);
+    border-color: #D5C6EA;
+    text-decoration: none;
+}
+.dash-choice-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--butter);
+    color: var(--plum);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    font-weight: 800;
+    border: 1px solid #ECD978;
+}
+.dash-choice-icon-alt {
+    background: #EFE6FA;
+    border-color: #DDCEF0;
+    font-size: 1.1rem;
+}
+.dash-choice-title {
+    margin: 4px 0 4px;
+    font-family: "Bricolage Grotesque", "DM Sans", sans-serif;
+    font-size: 1.4rem;
+    font-weight: 800;
+    color: var(--plum);
+}
+.dash-choice-text { margin: 0; color: var(--plum-muted); font-size: 0.95rem; line-height: 1.65; }
+.dash-choice-cta { margin-top: auto; font-weight: 700; color: var(--plum); font-size: 0.92rem; padding-top: 6px; }
+
+/* Settlement result */
+.simple-result-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+}
+.result-card { border: 2px solid #E6D8F5; background: linear-gradient(180deg, #FFFFFF 0%, #FCFAFF 100%); }
+.settlement-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.settlement-row {
+    display: grid;
+    grid-template-columns: minmax(80px, 1fr) auto minmax(80px, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    background: #FBF8FF;
+    border: 1px solid #EBE2F6;
+    border-radius: 14px;
+}
+.settlement-from, .settlement-to {
+    font-weight: 700;
+    color: var(--plum);
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+}
+.settlement-to { text-align: left; }
+.settlement-arrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #8A7A9A;
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-transform: lowercase;
+    white-space: nowrap;
+}
+.settlement-arrow-line { font-size: 1.2rem; line-height: 1; color: #A68FC0; }
+.settlement-amount {
+    justify-self: end;
+    font-family: "Bricolage Grotesque", "DM Sans", sans-serif;
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #3E7A57;
+    background: #ECF8F0;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid #D5ECD9;
+    white-space: nowrap;
+}
+.settled-banner {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px;
+    background: #F2FAF4;
+    border: 1px solid #D7ECD9;
+    border-radius: 16px;
+}
+.settled-icon {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: #DDF1E2; color: #3E7A57;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.3rem; font-weight: 800; flex-shrink: 0;
+}
+.settled-title { margin: 0; font-weight: 800; color: #2E6A49; font-size: 1.1rem; }
+
+/* Expense add form */
+.split-mode-options { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.radio-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 14px; background: #FAF8FD; border: 1px solid #E3D9EF;
+    border-radius: 999px; font-size: 0.9rem; font-weight: 600; color: #5E4F70; cursor: pointer;
+}
+.radio-pill:has(input:checked) { background: #F2ECFA; border-color: #CDB8E8; color: var(--plum); }
+.radio-pill input { accent-color: #8B6BB1; }
+
+/* Expense list */
+.expense-list { display: flex; flex-direction: column; }
+.expense-row {
+    display: flex; justify-content: space-between; gap: 16px;
+    padding: 16px 0; border-bottom: 1px solid #EFEAF5; align-items: flex-start;
+}
+.expense-row:last-child { border-bottom: none; padding-bottom: 0; }
+.expense-row:first-of-type { padding-top: 0; }
+.expense-title-row { display: flex; align-items: baseline; gap: 12px; justify-content: space-between; }
+.expense-name { margin: 0; font-weight: 700; color: var(--plum); font-size: 1rem; }
+.expense-amount { margin: 0; font-weight: 800; color: var(--plum); white-space: nowrap; }
+.expense-meta { margin: 4px 0 0; color: var(--plum-muted); font-size: 0.88rem; line-height: 1.55; }
+.expense-main { flex: 1; min-width: 0; }
+.expense-actions { flex-shrink: 0; }
+
+.people-list-compact { display: flex; flex-wrap: wrap; gap: 8px; }
+.person-chip {
+    display: inline-flex; padding: 8px 14px; background: #F7F3FB;
+    border: 1px solid #E8E0F2; border-radius: 999px;
+    font-size: 0.88rem; font-weight: 600; color: #5C4D6E;
+}
+
+/* Responsive additions */
+@media (max-width: 960px) {
+    .simple-split-layout,
+    .simple-result-layout { grid-template-columns: 1fr; }
+    .dash-choice-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+    .settlement-row {
+        grid-template-columns: 1fr auto 1fr;
+        grid-template-areas: "from arrow to" "amount amount amount";
+        gap: 8px;
+    }
+    .settlement-from { grid-area: from; }
+    .settlement-arrow { grid-area: arrow; }
+    .settlement-to { grid-area: to; text-align: right; }
+    .settlement-amount { grid-area: amount; justify-self: start; }
+}
+
+
+.receipt-input-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.receipt-input-btn { position: relative; overflow: hidden; cursor: pointer; }
+.receipt-input-btn input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+}
